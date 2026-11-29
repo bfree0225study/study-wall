@@ -209,7 +209,6 @@ tr:last-child > * { border-bottom: 0; }
 .vbars > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; height: 100%; }
 .vbars i { display: block; background: var(--bar); }
 .vbars.days i.heavy, .vbars.week i { background: var(--accent); }
-.vbars.week i.now { background: none; border: 1px solid var(--accent); border-bottom: 0; }
 .vbars.days i.rest { background: none; border: 1px solid var(--ink-2); border-bottom: 0; min-height: 3px; }
 .vbars .v { text-align: center; font-size: 12px; font-family: var(--font-num); }
 .vlabels { display: flex; gap: 2px; font-size: 11px; color: var(--ink-2); }
@@ -775,7 +774,12 @@ function statHTML() {
   const weeks = {}; all.forEach((d, j) => { const m = ymd(addDays(parse(d), -wdIdx(parse(d)))); weeks[m] = (weeks[m] || 0) + st[j]; });
   const wl = Object.entries(weeks).slice(-10), wmax = Math.max(1, ...wl.map(x => x[1]));
   const thisMon = ymd(addDays(realToday(), -wdIdx(realToday())));
-  const trend = `<section class="block"><h2>주간 공부 시간</h2><div class="vbars week">${wl.map(([m, v]) => `<div><span class="v">${h1(v)}</span><i${m === thisMon ? ' class="now"' : ''} style="height:${v / wmax * 80}%"></i></div>`).join('')}</div><div class="vlabels week">${wl.map(([m]) => `<span>${m === thisMon ? '이번 주' : md(m) + '~'}</span>`).join('')}</div><p class="note">이번 주는 지금까지 공부한 시간</p></section>`;
+  // 주간 공부 시간 선그래프: 주마다 점 하나, 이번 주는 지금까지 공부한 시간이라 속 빈 점과 점선으로 잇는다.
+  const GW = 560, GH = 170, gl = 30, gr = 30, gt = 26, gb = 30, n = wl.length;
+  const gx = k => n > 1 ? gl + k * (GW - gl - gr) / (n - 1) : GW / 2, gy = v => gt + (1 - v / wmax) * (GH - gt - gb);
+  const segs = wl.slice(1).map(([m, v], k) => `<line x1="${gx(k)}" y1="${gy(wl[k][1])}" x2="${gx(k + 1)}" y2="${gy(v)}" stroke="var(--accent)" stroke-width="2"${m === thisMon ? ' stroke-dasharray="5 4"' : ''}/>`).join('');
+  const dots = wl.map(([m, v], k) => `<circle cx="${gx(k)}" cy="${gy(v)}" r="4" fill="${m === thisMon ? 'var(--bg)' : 'var(--accent)'}" stroke="var(--accent)" stroke-width="2"/><text x="${gx(k)}" y="${gy(v) - 10}" text-anchor="middle">${h1(v)}</text><text class="x" x="${gx(k)}" y="${GH - 8}" text-anchor="middle">${m === thisMon ? '이번 주' : md(m) + '~'}</text>`).join('');
+  const trend = `<section class="block line"><h2>주간 공부 시간</h2><svg viewBox="0 0 ${GW} ${GH}"><line x1="0" y1="${GH - gb}" x2="${GW}" y2="${GH - gb}" stroke="var(--ink)" stroke-width="1"/>${segs}${dots}</svg><p class="note">이번 주는 지금까지 공부한 시간</p></section>`;
   const months = {}; all.forEach((d, j) => { const k = d.slice(0, 7); (months[k] = months[k] || []).push(st[j]); });
   const monthTbl = `<section class="block"><h2>월간 추세</h2><table><thead><tr><th>월</th><th class="r">총 시간</th><th class="r">하루 평균</th><th class="r">기록일</th></tr></thead><tbody>${Object.entries(months).map(([k, v]) => { const s = v.reduce((a, b) => a + b, 0); return `<tr><td>${Number(k.slice(5))}월</td><td class="num r">${h1(s)}</td><td class="num r">${h1(s / v.length)}</td><td class="num r">${v.length}</td></tr>`; }).join('')}</tbody></table></section>`;
 
