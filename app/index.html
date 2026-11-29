@@ -209,6 +209,7 @@ tr:last-child > * { border-bottom: 0; }
 .vbars > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; height: 100%; }
 .vbars i { display: block; background: var(--bar); }
 .vbars.days i.heavy, .vbars.week i { background: var(--accent); }
+.vbars.week i.now { background: none; border: 1px solid var(--accent); border-bottom: 0; }
 .vbars.days i.rest { background: none; border: 1px solid var(--ink-2); border-bottom: 0; min-height: 3px; }
 .vbars .v { text-align: center; font-size: 12px; font-family: var(--font-num); }
 .vlabels { display: flex; gap: 2px; font-size: 11px; color: var(--ink-2); }
@@ -728,8 +729,7 @@ function statHTML() {
   const sl = W.filter(x => x.sleep > 0), sleepAvg = sl.length ? sl.reduce((n, x) => n + x.sleep, 0) / sl.length : null;
   const exN = W.filter(x => x.ex > 0).length;
   const ex = planItems('exams').filter(e => e.date >= t).sort((a, b) => a.date < b.date ? -1 : 1)[0];
-  // 지난 주들이 이 시점(같은 요일, 같은 시각)까지 공부한 시간의 평균. 공부 기록이 있는 주만 센다.
-  // 요일별로 나눠서 구하고, 월~오늘까지 더한 것이 주간 공부 옆 괄호 숫자다.
+  // 주간 공부 옆 괄호: 지난 주들이 월요일부터 오늘과 같은 요일 하루 끝까지 공부한 시간 중 가장 많았던 값. 공부 기록이 있는 주만 센다.
   let pastAvg = null;
   pastDay = null;
   if (!pWeek) {
@@ -741,8 +741,7 @@ function statHTML() {
       if (whole) { weeks.push(per); fulls.push(full); }
     }
     if (weeks.length) {
-            pastDay = Array.from({length: 7}, (_, i) => fulls.reduce((n, p) => n + p[i], 0) / fulls.length);   // 오늘 칸 괄호: 시각과 상관없이 오늘 하루 전체까지
-      pastAvg = pastDay.slice(0, wi + 1).reduce((a, b) => a + b, 0);   // 주간 공부 옆 괄호도 같은 기준
+      pastAvg = Math.max(...fulls.map(p => p.slice(0, wi + 1).reduce((a, b) => a + b, 0)));
     }
   }
   ds.forEach(paintSum);
@@ -775,7 +774,8 @@ function statHTML() {
   const weekday = `<section class="block"><h2>요일별 평균 공부 시간</h2><div class="vbars week">${wk.map(v => `<div><span class="v">${h1(v)}</span><i style="height:${v / wm * 80}%"></i></div>`).join('')}</div><div class="vlabels week">${WD.map(w => `<span>${w}</span>`).join('')}</div></section>`;
   const weeks = {}; all.forEach((d, j) => { const m = ymd(addDays(parse(d), -wdIdx(parse(d)))); weeks[m] = (weeks[m] || 0) + st[j]; });
   const wl = Object.entries(weeks).slice(-10), wmax = Math.max(1, ...wl.map(x => x[1]));
-  const trend = `<section class="block"><h2>주간 추세</h2><div class="vbars week">${wl.map(([, v]) => `<div><span class="v">${h1(v)}</span><i style="height:${v / wmax * 80}%"></i></div>`).join('')}</div><div class="vlabels week">${wl.map(([m]) => `<span>${md(m)}</span>`).join('')}</div></section>`;
+  const thisMon = ymd(addDays(realToday(), -wdIdx(realToday())));
+  const trend = `<section class="block"><h2>주간 공부 시간</h2><div class="vbars week">${wl.map(([m, v]) => `<div><span class="v">${h1(v)}</span><i${m === thisMon ? ' class="now"' : ''} style="height:${v / wmax * 80}%"></i></div>`).join('')}</div><div class="vlabels week">${wl.map(([m]) => `<span>${m === thisMon ? '이번 주' : md(m) + '~'}</span>`).join('')}</div><p class="note">이번 주는 지금까지 공부한 시간</p></section>`;
   const months = {}; all.forEach((d, j) => { const k = d.slice(0, 7); (months[k] = months[k] || []).push(st[j]); });
   const monthTbl = `<section class="block"><h2>월간 추세</h2><table><thead><tr><th>월</th><th class="r">총 시간</th><th class="r">하루 평균</th><th class="r">기록일</th></tr></thead><tbody>${Object.entries(months).map(([k, v]) => { const s = v.reduce((a, b) => a + b, 0); return `<tr><td>${Number(k.slice(5))}월</td><td class="num r">${h1(s)}</td><td class="num r">${h1(s / v.length)}</td><td class="num r">${v.length}</td></tr>`; }).join('')}</tbody></table></section>`;
 
@@ -814,7 +814,7 @@ function statHTML() {
 
   $('sheet').innerHTML = mode === 'general'
     ? subjectTbl('과목별 공부 시간', true) + weekday + trend + monthTbl + life + ttb
-    : subjectTbl('과목별 공부 시간 배분 · 전체 기록', false, allRows, allH) + life + ttb;
+    : trend + subjectTbl('과목별 공부 시간 배분 · 전체 기록', false, allRows, allH) + life + ttb;
 }
 
 
