@@ -318,21 +318,20 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
 
         # 지나지 않은 날(오늘 포함)의 남은 일정만 흐리게
         if d >= today:
-            items = [p for p in data.get("weekly", []) if p["dow"] == WD[i]]
-            items += [p for p in data.get("plan", []) if p["d"] == d.isoformat()]
-            done = rec.get("blocks", [])
-            skips = sorted((hours(s), hours(e)) for s, e in rec.get("skips", []))
-            for p in items:
+            weekly = [p for p in data.get("weekly", []) if p["dow"] == WD[i]]
+            dated = [p for p in data.get("plan", []) if p["d"] == d.isoformat()]
+            done = [(hours(s), hours(e)) for s, e, _, _ in rec.get("blocks", [])]
+            skips = [(hours(s), hours(e)) for s, e in rec.get("skips", [])]
+            for p in weekly + dated:
                 a0, b0 = hours(p["s"]), hours(p["e"])
                 # 오늘은 이미 끝난 시간의 일정을 지운다.
                 if d == today and b0 <= now_h:
                     continue
-                # 이미 칠한 시간과 겹치면 기록을 우선한다.
-                if any(a0 < hours(e) and hours(s) < b0 for s, e, _, _ in done):
-                    continue
-                # 기록장에서 지우개로 지운 시간은 빼고 남은 조각만 그린다.
+                # 이미 칠한 시간, 지우개로 지운 시간, (반복 일정이면) 그날 따로 칠한 할 일과 겹치는 부분은 빼고 남은 조각만 그린다.
+                # 그래야 글자가 다른 칸에 덮여 잘리지 않는다.
+                cut = sorted(done + skips + ([(hours(q["s"]), hours(q["e"])) for q in dated] if p in weekly else []))
                 pieces, cur = [], a0
-                for ss, se in skips:
+                for ss, se in cut:
                     if se <= cur or ss >= b0:
                         continue
                     if ss > cur:
