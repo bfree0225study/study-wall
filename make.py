@@ -208,9 +208,10 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
     main = [(v, k) for v, k in subj if v / total >= 0.03][:7]   # 3%가 안 되는 과목은 그리지 않는다 ("기타" 없음)
     shown = sum(v for v, _ in main)
     f_t, f_l = font(SANS, int(24 * u)), font(SANS, int(26 * u))
-    g.text((x0, y0), f"과목별 공부 · 총 {label(total)}", font=f_t, fill=INK_SOFT)
-    top = y0 + 44 * u
-    d = min(y1 - top, (x1 - x0) * 0.42)
+    # 크기는 정해 두고, 아래쪽 끝(y1)에 붙여 놓는다. 위쪽 한계(y0)에 닿으면 그만큼 작아진다.
+    d = min((x1 - x0) * 0.42, y1 - y0 - 44 * u)
+    top = y1 - d
+    g.text((x0, top - 44 * u), f"과목별 공부 · 총 {label(total)}", font=f_t, fill=INK_SOFT)
     box = (x0, top, x0 + d, top + d)
     a = -90.0
     for i, (v, k) in enumerate(main):
@@ -244,8 +245,8 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
     y0 = H * top_empty
     y, dday_end = header(g, data, today, W, L, R, y0, u)
     todo_top = todo_list(g, data, today, dday_end, R, y0, u, todo_scale)
-    # 위쪽 시계 자리 오른편. 할 일이 많아 위로 올라오면 그만큼 작아진다.
-    subject_pie(g, data, W * 0.52, R, H * 0.10, min(y0 - 6 * u, todo_top - 20 * u), u)
+    # 시계 자리 오른편, D-day 줄 높이까지 내려 그린다. 할 일이 있으면 그 위로 올라간다.
+    subject_pie(g, data, W * 0.52, R, H * 0.05, min(y0 + 96 * u, todo_top - 20 * u), u)
 
     _n = datetime.datetime.now(KST)
     now_h = _n.hour + _n.minute / 60
