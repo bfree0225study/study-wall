@@ -640,7 +640,7 @@ function drawSubj() {
       ? `<li><form data-subj-edit="${i}"><input maxlength="40" value="${esc(x.title)}" aria-label="할 것 글 수정"><button type="submit">저장</button><button type="button" data-subj-cancel>취소</button></form></li>`
       : `<li><button type="button" data-subj-done="${i}">☐ ${esc(x.title)}</button></li>`).join('')}</ul>`
     + (subjUndo && subjUndo.item.subj === n ? `<p class="undo">완료: ${esc(subjUndo.item.title)}<button type="button" data-subj-undo>되돌리기</button></p>` : '')
-    + `<form data-subj-add="${esc(n)}"><input maxlength="40" placeholder="+ ${esc(n)} 할 것" aria-label="${esc(n)} 할 것 추가"></form></div>`).join('');
+    + `<form data-subj-add="${esc(n)}"><input maxlength="40" placeholder="+" aria-label="${esc(n)} 할 것 추가"></form></div>`).join('');
 }
 $('subj').addEventListener('click', e => {
   if (!loaded) return;
