@@ -771,7 +771,7 @@ $('p-add').addEventListener('submit', async e => {
 
 /* ---------- 통계 (칠한 칸에서 계산) ---------- */
 const isEx = t => { const l = labels().find(x => x.t === t); return !!l && l.kind === '운동'; };
-const allDates = () => Object.keys(store.days).sort();
+const allDates = () => Object.keys(store.days).filter(d => d >= '2026-10-26').sort();   // 통계는 기록을 시작한 10/26부터 (그 전 날짜는 이발 같은 날짜 기록용)
 // 자기 전 새벽 공부(그날 0시부터 첫 잠 시작 전, 첫 잠이 6시 이전일 때)는 전날 공부 시간으로 센다.
 const cellsFor = d => pDates().includes(d) && pCells[d] ? pCells[d] : cellsOf(d);
 const earlyEnd = a => { const f = a.findIndex(v => v && v.startsWith('sleep|')); return f > 0 && f <= 6 * PER ? f : 0; };
