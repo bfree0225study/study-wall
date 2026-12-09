@@ -125,6 +125,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .todo #todo-msg { margin: 0; font-size: 12.5px; color: var(--ink-2); }
 .todo #todo-msg button { background: none; border: 1px solid var(--line); margin-left: 6px; padding: 2px 8px; cursor: pointer; }
 .todo #todo-t { width: 12em; }
+.subj { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 18px; padding: 4px 0 10px; border-top: 1px solid var(--line); }
+.subj h3 { margin: 8px 0 2px; font-size: 14px; }
+.subj ul { list-style: none; margin: 0; padding: 0; }
+.subj li button { background: none; border: 0; padding: 3px 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.subj form { display: flex; }
+.subj input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 3px 5px; border: 0; border-bottom: 1px solid var(--line); background: none; }
+.subj .undo { font-size: 12.5px; color: var(--ink-2); margin: 2px 0 0; }
+.subj .undo button { background: none; border: 1px solid var(--line); margin-left: 6px; padding: 1px 7px; cursor: pointer; }
 [hidden] { display: none !important; }
 .foot { padding-top: 10px; color: var(--ink-2); font-size: 12.5px; }
 
@@ -269,6 +277,7 @@ tr:last-child > * { border-bottom: 0; }
         <button class="act" type="submit">추가</button>
       </form>
     </div>
+    <div class="subj" id="subj"></div>
     <div class="pg" id="pg"></div>
     <div class="pfoot"><span id="p-sum"></span><span id="p-msg" role="status">불러오는 중입니다.</span></div>
   </section>
@@ -538,7 +547,7 @@ let todoOrder = [];
 function drawTodos() {
   const t = ymd(realToday());
   // 순서 = 우선순위. ≡를 끌어서 바꾼 순서가 그대로 저장되고 잠금화면에도 같은 순서로 나온다.
-  const rows = planItems('tasks').map((x, i) => ({x, i})).filter(({x}) => dueTodo(x, t));
+  const rows = planItems('tasks').map((x, i) => ({x, i})).filter(({x}) => !x.subj && dueTodo(x, t));   // 과목별 할 일은 아래 과목 칸에만 보인다
   todoOrder = rows.map(r => r.i);
   $('todo-list').innerHTML = rows.map(({x, i}) => i === editTodo
     ? `<li><form class="padd" data-edit-form="${i}"><input name="t" value="${esc(x.title)}" maxlength="30" aria-label="할 일 글 수정"><input name="d" type="date" value="${esc(x.date || '')}" aria-label="날짜(없어도 됨)"><button class="act" type="submit">저장</button><button type="button" data-edit-cancel>취소</button></form></li>`
@@ -574,7 +583,7 @@ const tDrop = e => {
 $('todo-list').addEventListener('pointerup', tDrop);
 $('todo-list').addEventListener('pointercancel', tDrop);
 async function saveTasks(items, msg) {
-  store.plan.tasks = {items}; drawTodos(); $('todo-msg').innerHTML = msg;
+  store.plan.tasks = {items}; drawTodos(); drawSubj(); $('todo-msg').innerHTML = msg;
   try { await call('save', [{key: 'plan/tasks', doc: {items}}]); }
   catch (e) { $('todo-msg').textContent = '저장하지 못했습니다. 새로고침한 뒤 다시 해 주세요.'; }
 }
@@ -613,6 +622,37 @@ $('todo-add').addEventListener('submit', e => {
   if (item.repeat === 'weekly') item.dow = (item.date ? parse(item.date) : realToday()).getDay();   // 시작 날짜의 요일에 맞춘다
   saveTasks([...planItems('tasks'), item], '');
   $('todo-t').value = ''; $('todo-d').value = ''; $('todo-r').value = '';
+});
+
+/* ---------- 과목별 할 일 ---------- */
+// 과목마다 할 것을 적어 둔다. 누르면 끝낸 것으로 지워지고(되돌리기 가능), 잠금화면 할 일 목록에는 나오지 않는다.
+// 할 일과 같은 곳(plan/tasks)에 subj(과목 이름)를 붙여 저장한다.
+let subjUndo = null;
+const subjNames = () => labels().filter(l => l.type === 'study' && l.t !== '공부').map(l => l.t);
+function drawSubj() {
+  const all = planItems('tasks');
+  $('subj').innerHTML = subjNames().map(n => `<div><h3>${esc(n)}</h3><ul>${all.map((x, i) => ({x, i})).filter(({x}) => x.subj === n).map(({x, i}) => `<li><button type="button" data-subj-done="${i}">☐ ${esc(x.title)}</button></li>`).join('')}</ul>`
+    + (subjUndo && subjUndo.item.subj === n ? `<p class="undo">완료: ${esc(subjUndo.item.title)}<button type="button" data-subj-undo>되돌리기</button></p>` : '')
+    + `<form data-subj-add="${esc(n)}"><input maxlength="40" placeholder="+ ${esc(n)} 할 것" aria-label="${esc(n)} 할 것 추가"></form></div>`).join('');
+}
+$('subj').addEventListener('click', e => {
+  if (!loaded) return;
+  if (e.target.closest('[data-subj-undo]') && subjUndo) {
+    const items = [...planItems('tasks')]; items.splice(Math.min(subjUndo.idx, items.length), 0, subjUndo.item); subjUndo = null;
+    saveTasks(items, ''); return;
+  }
+  const b = e.target.closest('[data-subj-done]'); if (!b) return;
+  const items = [...planItems('tasks')], idx = Number(b.dataset.subjDone);
+  const [item] = items.splice(idx, 1); subjUndo = {item, idx};
+  saveTasks(items, '');
+});
+$('subj').addEventListener('submit', e => {
+  const f = e.target.closest('[data-subj-add]'); if (!f) return;
+  e.preventDefault();
+  const title = f.querySelector('input').value.trim(); if (!title || !loaded) return;
+  const subj = f.dataset.subjAdd; subjUndo = null;
+  saveTasks([...planItems('tasks'), {date: '', subject: '', subj, title}], '');
+  setTimeout(() => { const g = $('subj').querySelector(`[data-subj-add="${CSS.escape(subj)}"] input`); if (g) g.focus(); });
 });
 
 /* ---------- 칠하기 동작 ---------- */
@@ -744,7 +784,9 @@ function statHTML() {
     }
   }
   ds.forEach(paintSum);
-  const facts = [['하루 평균 공부', perDay === null ? '—' : h1(perDay)], ['평균 수면', sleepAvg === null ? '—' : h1(sleepAvg)], ['운동', exN + '회']];
+  // 마지막 이발: 오늘까지 칸 이름에 "미용실"이나 "이발"이 들어간 가장 최근 날 (연하게 칠해 둔 예약이 지나간 것도 센다)
+  const cutDay = Object.keys(store.days).filter(d => d <= t && cellsOf(d).some(v => /미용실|이발/.test(v))).sort().pop();
+  const facts = [['이발', cutDay ? between(parse(cutDay), realToday()) + '일 전' : '기록 없음'], ['하루 평균 공부', perDay === null ? '—' : h1(perDay)], ['평균 수면', sleepAvg === null ? '—' : h1(sleepAvg)], ['운동', exN + '회']];
   // 이번 시험 기간 총 공부: 기록 처음(10/26)부터 오늘까지 칠한 공부 칸을 모두 더한다
   const examTotal = Object.keys(store.days).filter(d => d >= '2026-10-26' && d <= t).reduce((n, d) => n + cellsOf(d).filter(v => v.startsWith('study|')).length / PER, 0);
   const hero = (mode !== 'general' && ex ? `<div class="big"><div class="value">D-${between(realToday(), parse(ex.date))}<small class="past">총 ${h1(examTotal)}</small></div><div class="sub">${md(ex.date)} ${esc(ex.subject || '')}</div></div>` : '')
@@ -828,7 +870,7 @@ async function refresh() {
   store = {days: Object.fromEntries((got.days || []).filter(d => d && d.date).map(d => [d.date, d])), plan: got.plan || {}};
   if (!mode) setMode(firstMode());
   loaded = true;
-  drawTodos();
+  drawTodos(); drawSubj();
   if (pDrag) return;
   drawPens(); drawGrid();
 }

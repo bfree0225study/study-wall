@@ -157,6 +157,8 @@ def main(folder):
             if nxt is not None:
                 nxt = (nxt + 1) % 3
     for t in items(folder, "tasks"):
+        if t.get("subj"):
+            continue  # 과목별 할 일은 기록장 과목 칸에만 보이고 잠금화면에는 넣지 않는다
         if t.get("start") and t.get("end"):
             plan.append({"d": t["date"], "s": t["start"], "e": t["end"], "k": "other", "t": t.get("short") or t["title"]})
         elif t.get("repeat"):
