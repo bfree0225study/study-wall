@@ -161,7 +161,7 @@ def todo_list(g, data, today, x0, R, y, u, scale=1.0):
     날짜 있는 것은 지난 뒤 사라진다."""
     items = [t for t in data.get("todos", []) if not t["d"] or t["d"] >= today.isoformat()]
     if not items:
-        return
+        return y + 200 * u
     MAXN = 14
     more, items = len(items) - MAXN, items[:MAXN]
     n = len(items)
@@ -193,6 +193,7 @@ def todo_list(g, data, today, x0, R, y, u, scale=1.0):
         g.text((start_x(t), b), t["t"], font=font(SANS, int(size * u)), fill=INK, anchor="ls")
     if more > 0:
         g.text((R, last + gap * 0.9), f"+{more}", font=fd, fill=INK_SOFT, anchor="rs")
+    return last - gap * (n - 1) - box   # 맨 윗줄 위쪽 (원그래프가 이보다 위에서 끝나게)
 
 
 PIE_COLORS = [(150, 182, 238), (240, 160, 148), (165, 165, 165), (205, 220, 246), (226, 200, 140), (172, 204, 170), (110, 110, 110)]
@@ -240,8 +241,9 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
     col = (R - grid_l) / 7
     y0 = H * top_empty
     y, dday_end = header(g, data, today, W, L, R, y0, u)
-    subject_pie(g, data, W * 0.56, R, H * 0.045, y0 - 24 * u, u)   # 위쪽 시계 자리 오른편
-    todo_list(g, data, today, dday_end, R, y0, u, todo_scale)
+    todo_top = todo_list(g, data, today, dday_end, R, y0, u, todo_scale)
+    # 위쪽 시계 자리 오른편. 할 일이 많아 위로 올라오면 그만큼 작아진다.
+    subject_pie(g, data, W * 0.56, R, H * 0.07, min(y0 - 6 * u, todo_top - 20 * u), u)
 
     _n = datetime.datetime.now(KST)
     now_h = _n.hour + _n.minute / 60
