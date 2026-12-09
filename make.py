@@ -229,7 +229,7 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
         g.text((x1, cy), f"{round(v / shown * 100)}%", font=f_l, fill=INK_SOFT, anchor="rm")
 
 
-def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_empty=BOTTOM_EMPTY):
+def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_empty=BOTTOM_EMPTY, pie_top=0.05):
     u = W / 1080
     im = Image.new("RGB", (W * SS, H * SS), PAPER)
     g = ImageDraw.Draw(im)
@@ -246,7 +246,7 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
     y, dday_end = header(g, data, today, W, L, R, y0, u)
     todo_top = todo_list(g, data, today, dday_end, R, y0, u, todo_scale)
     # 시계 자리 오른편, D-day 줄 높이까지 내려 그린다. 할 일이 있으면 그 위로 올라간다.
-    subject_pie(g, data, W * 0.52, R, H * 0.05, min(y0 + 110 * u, todo_top - 10 * u), u)
+    subject_pie(g, data, W * 0.52, R, H * pie_top, min(y0 + 110 * u, todo_top - 10 * u), u)
 
     _n = datetime.datetime.now(KST)
     now_h = _n.hour + _n.minute / 60
@@ -456,6 +456,7 @@ if __name__ == "__main__":
         data = json.load(f)
     today = datetime.datetime.now(KST).date()
     draw(data, today, 1080, 2340, os.path.join(base, f"phone{sfx}.png"), todo_scale=1.2,
-         top_empty=0.28, bottom_empty=0.10)  # 폰만 위아래 여백을 줄여 세로로 늘림
+         top_empty=0.28, bottom_empty=0.10,  # 폰만 위아래 여백을 줄여 세로로 늘림
+         pie_top=0.19)  # 폰은 큰 날짜·시계가 위쪽 오른편까지 차지하므로 원그래프를 그 아래에만 그린다
     draw(data, today, 1200, 1920, os.path.join(base, f"tablet{sfx}.png"),
          top_empty=0.235, bottom_empty=0.07)  # 태블릿도 위아래 여백을 줄여 세로로 늘림
