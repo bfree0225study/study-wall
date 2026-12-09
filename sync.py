@@ -186,7 +186,15 @@ def main(folder):
     for e in exams:
         notes.setdefault(e["date"], []).append(SHORT.get(e["subject"], e["subject"]) + " 시험")
 
-    data = {"exam": {"name": wall.get("name", "시험"), "date": upcoming[0]["date"]} if upcoming else None,
+    # 과목별 공부 시간 (기록 처음 10/26부터 오늘까지 한 공부 칸, 잠금화면 원그래프용)
+    subj = {}
+    for d in every.values():
+        if "2026-10-26" <= d["date"] <= today.isoformat() and isinstance(d.get("spans"), list):
+            for s, e, t, k in d["spans"]:
+                if k == "study":
+                    subj[t or "공부"] = subj.get(t or "공부", 0) + slot_of(e) / 4 - slot_of(s) / 4
+
+    data = {"subj": subj, "exam": {"name": wall.get("name", "시험"), "date": upcoming[0]["date"]} if upcoming else None,
             "days": days, "past": past, "weekly": weekly, "plan": plan, "notes": notes,
             "todos": todos}  # 기록장에서 정한 순서(우선순위) 그대로
     sfx = os.environ.get("WALL_SUFFIX", "")  # 시험 기간에는 data_new.json으로 따로 쓴다

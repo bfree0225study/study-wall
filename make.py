@@ -195,6 +195,38 @@ def todo_list(g, data, today, x0, R, y, u, scale=1.0):
         g.text((R, last + gap * 0.9), f"+{more}", font=fd, fill=INK_SOFT, anchor="rs")
 
 
+PIE_COLORS = [(150, 182, 238), (240, 160, 148), (165, 165, 165), (205, 220, 246), (226, 200, 140), (172, 204, 170), (110, 110, 110)]
+
+
+def subject_pie(g, data, x0, x1, y0, y1, u):
+    """과목별 공부 시간 원그래프 (기록 처음부터 전체). 작은 과목은 '기타'로 묶는다."""
+    subj = sorted(((v, k) for k, v in (data.get("subj") or {}).items() if v > 0), reverse=True)
+    total = sum(v for v, _ in subj)
+    if not total:
+        return
+    main = [(v, k) for v, k in subj if v / total >= 0.04][:6]
+    rest = total - sum(v for v, _ in main)
+    if rest > 0:
+        main.append((rest, "기타"))
+    f_t, f_l = font(SANS, int(24 * u)), font(SANS, int(26 * u))
+    g.text((x0, y0), f"과목별 공부 · 총 {label(total)}시간", font=f_t, fill=INK_SOFT)
+    top = y0 + 44 * u
+    d = min(y1 - top, (x1 - x0) * 0.48)
+    box = (x0, top, x0 + d, top + d)
+    a = -90.0
+    for i, (v, k) in enumerate(main):
+        b = a + v / total * 360
+        g.pieslice(box, a, b, fill=PIE_COLORS[i % len(PIE_COLORS)], outline=PAPER, width=max(2, int(2 * u)))
+        a = b
+    lx, lh = x0 + d + 26 * u, min(42 * u, d / max(len(main), 1))
+    ly = top + (d - lh * len(main)) / 2
+    for i, (v, k) in enumerate(main):
+        cy = ly + lh * (i + 0.5)
+        g.rectangle((lx, cy - 9 * u, lx + 18 * u, cy + 9 * u), fill=PIE_COLORS[i % len(PIE_COLORS)])
+        g.text((lx + 28 * u, cy), k, font=f_l, fill=INK, anchor="lm")
+        g.text((x1, cy), f"{round(v / total * 100)}%", font=f_l, fill=INK_SOFT, anchor="rm")
+
+
 def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_empty=BOTTOM_EMPTY):
     u = W / 1080
     im = Image.new("RGB", (W * SS, H * SS), PAPER)
@@ -210,6 +242,7 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
     col = (R - grid_l) / 7
     y0 = H * top_empty
     y, dday_end = header(g, data, today, W, L, R, y0, u)
+    subject_pie(g, data, W * 0.56, R, H * 0.045, y0 - 24 * u, u)   # 위쪽 시계 자리 오른편
     todo_list(g, data, today, dday_end, R, y0, u, todo_scale)
 
     _n = datetime.datetime.now(KST)
