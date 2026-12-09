@@ -210,7 +210,7 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
     f_t, f_l = font(SANS, int(24 * u)), font(SANS, int(26 * u))
     g.text((x0, y0), f"과목별 공부 · 총 {label(total)}", font=f_t, fill=INK_SOFT)
     top = y0 + 44 * u
-    d = min(y1 - top, (x1 - x0) * 0.48)
+    d = min(y1 - top, (x1 - x0) * 0.42)
     box = (x0, top, x0 + d, top + d)
     a = -90.0
     for i, (v, k) in enumerate(main):
@@ -223,6 +223,8 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
         cy = ly + lh * (i + 0.5)
         g.rectangle((lx, cy - 9 * u, lx + 18 * u, cy + 9 * u), fill=PIE_COLORS[i % len(PIE_COLORS)])
         g.text((lx + 28 * u, cy), k, font=f_l, fill=INK, anchor="lm")
+        hm = round(v * 60)
+        g.text((x1 - 84 * u, cy), f"{hm // 60}:{hm % 60:02d}", font=f_l, fill=INK, anchor="rm")
         g.text((x1, cy), f"{round(v / shown * 100)}%", font=f_l, fill=INK_SOFT, anchor="rm")
 
 
@@ -243,7 +245,7 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
     y, dday_end = header(g, data, today, W, L, R, y0, u)
     todo_top = todo_list(g, data, today, dday_end, R, y0, u, todo_scale)
     # 위쪽 시계 자리 오른편. 할 일이 많아 위로 올라오면 그만큼 작아진다.
-    subject_pie(g, data, W * 0.56, R, H * 0.07, min(y0 - 6 * u, todo_top - 20 * u), u)
+    subject_pie(g, data, W * 0.52, R, H * 0.10, min(y0 - 6 * u, todo_top - 20 * u), u)
 
     _n = datetime.datetime.now(KST)
     now_h = _n.hour + _n.minute / 60
