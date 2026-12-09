@@ -204,10 +204,8 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
     total = sum(v for v, _ in subj)
     if not total:
         return
-    main = [(v, k) for v, k in subj if v / total >= 0.03][:6]
-    rest = total - sum(v for v, _ in main)
-    if rest > 0:
-        main.append((rest, "기타"))
+    main = [(v, k) for v, k in subj if v / total >= 0.03][:7]   # 3%가 안 되는 과목은 그리지 않는다 ("기타" 없음)
+    shown = sum(v for v, _ in main)
     f_t, f_l = font(SANS, int(24 * u)), font(SANS, int(26 * u))
     g.text((x0, y0), f"과목별 공부 · 총 {label(total)}", font=f_t, fill=INK_SOFT)
     top = y0 + 44 * u
@@ -215,7 +213,7 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
     box = (x0, top, x0 + d, top + d)
     a = -90.0
     for i, (v, k) in enumerate(main):
-        b = a + v / total * 360
+        b = a + v / shown * 360
         g.pieslice(box, a, b, fill=PIE_COLORS[i % len(PIE_COLORS)], outline=PAPER, width=max(2, int(2 * u)))
         a = b
     lx, lh = x0 + d + 26 * u, min(42 * u, d / max(len(main), 1))
@@ -224,7 +222,7 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
         cy = ly + lh * (i + 0.5)
         g.rectangle((lx, cy - 9 * u, lx + 18 * u, cy + 9 * u), fill=PIE_COLORS[i % len(PIE_COLORS)])
         g.text((lx + 28 * u, cy), k, font=f_l, fill=INK, anchor="lm")
-        g.text((x1, cy), f"{round(v / total * 100)}%", font=f_l, fill=INK_SOFT, anchor="rm")
+        g.text((x1, cy), f"{round(v / shown * 100)}%", font=f_l, fill=INK_SOFT, anchor="rm")
 
 
 def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_empty=BOTTOM_EMPTY):
