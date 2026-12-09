@@ -204,12 +204,12 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
     total = sum(v for v, _ in subj)
     if not total:
         return
-    main = [(v, k) for v, k in subj if v / total >= 0.04][:6]
+    main = [(v, k) for v, k in subj if v / total >= 0.03][:6]
     rest = total - sum(v for v, _ in main)
     if rest > 0:
         main.append((rest, "기타"))
     f_t, f_l = font(SANS, int(24 * u)), font(SANS, int(26 * u))
-    g.text((x0, y0), f"과목별 공부 · 총 {label(total)}시간", font=f_t, fill=INK_SOFT)
+    g.text((x0, y0), f"과목별 공부 · 총 {label(total)}", font=f_t, fill=INK_SOFT)
     top = y0 + 44 * u
     d = min(y1 - top, (x1 - x0) * 0.48)
     box = (x0, top, x0 + d, top + d)
