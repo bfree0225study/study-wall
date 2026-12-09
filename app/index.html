@@ -130,7 +130,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .subj ul { list-style: none; margin: 0; padding: 0; }
 .subj li { display: flex; align-items: center; gap: 6px; }
 .subj li button[data-subj-done] { margin-right: auto; }
-.subj li .ed, .subj li form button { border: 1px solid var(--line) !important; font-size: 12px !important; padding: 1px 7px !important; color: var(--ink-2); }
+.subj li button[data-subj-done] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.subj li form button { border: 1px solid var(--line) !important; font-size: 12px !important; padding: 1px 7px !important; color: var(--ink-2); }
 .subj li form { flex: 1; gap: 4px; }
 .subj li button { background: none; border: 0; padding: 3px 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 .subj form { display: flex; }
@@ -637,7 +638,7 @@ function drawSubj() {
   const all = planItems('tasks');
   $('subj').innerHTML = subjNames().map(n => `<div><h3>${esc(n)}</h3><ul>${all.map((x, i) => ({x, i})).filter(({x}) => x.subj === n).map(({x, i}) => i === subjEdit
       ? `<li><form data-subj-edit="${i}"><input maxlength="40" value="${esc(x.title)}" aria-label="할 것 글 수정"><button type="submit">저장</button><button type="button" data-subj-cancel>취소</button></form></li>`
-      : `<li><button type="button" data-subj-done="${i}">☐ ${esc(x.title)}</button><button type="button" class="ed" data-subj-ed="${i}">수정</button></li>`).join('')}</ul>`
+      : `<li><button type="button" data-subj-done="${i}">☐ ${esc(x.title)}</button></li>`).join('')}</ul>`
     + (subjUndo && subjUndo.item.subj === n ? `<p class="undo">완료: ${esc(subjUndo.item.title)}<button type="button" data-subj-undo>되돌리기</button></p>` : '')
     + `<form data-subj-add="${esc(n)}"><input maxlength="40" placeholder="+ ${esc(n)} 할 것" aria-label="${esc(n)} 할 것 추가"></form></div>`).join('');
 }
@@ -647,14 +648,28 @@ $('subj').addEventListener('click', e => {
     const items = [...planItems('tasks')]; items.splice(Math.min(subjUndo.idx, items.length), 0, subjUndo.item); subjUndo = null;
     saveTasks(items, ''); return;
   }
-  const ed = e.target.closest('[data-subj-ed]');
-  if (ed) { subjEdit = Number(ed.dataset.subjEd); drawSubj(); const g = $('subj').querySelector('[data-subj-edit] input'); if (g) { g.focus(); g.setSelectionRange(g.value.length, g.value.length); } return; }
   if (e.target.closest('[data-subj-cancel]')) { subjEdit = -1; drawSubj(); return; }
   const b = e.target.closest('[data-subj-done]'); if (!b) return;
+  if (subjHeld) { subjHeld = false; return; }   // 꾹 눌러 수정 칸을 연 뒤 손을 뗀 것은 완료로 치지 않는다
   const items = [...planItems('tasks')], idx = Number(b.dataset.subjDone);
   const [item] = items.splice(idx, 1); subjUndo = {item, idx};
   saveTasks(items, '');
 });
+// 할 것 글을 꾹(0.5초) 누르면 글을 고치는 칸이 열린다.
+let subjHold = null, subjHeld = false;
+$('subj').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-subj-done]'); if (!b || !loaded) return;
+  subjHeld = false;
+  subjHold = {x: e.clientX, y: e.clientY, t: setTimeout(() => {
+    subjHold = null; subjHeld = true; subjEdit = Number(b.dataset.subjDone); drawSubj();
+    const g = $('subj').querySelector('[data-subj-edit] input'); if (g) { g.focus(); g.setSelectionRange(g.value.length, g.value.length); }
+  }, 500)};
+});
+const subjHoldEnd = () => { if (subjHold) { clearTimeout(subjHold.t); subjHold = null; } };
+$('subj').addEventListener('pointermove', e => { if (subjHold && Math.hypot(e.clientX - subjHold.x, e.clientY - subjHold.y) > 10) subjHoldEnd(); });
+$('subj').addEventListener('pointerup', subjHoldEnd);
+$('subj').addEventListener('pointercancel', subjHoldEnd);
+$('subj').addEventListener('contextmenu', e => { if (e.target.closest('[data-subj-done]')) e.preventDefault(); });
 $('subj').addEventListener('submit', e => {
   const fe = e.target.closest('[data-subj-edit]');
   if (fe) {
