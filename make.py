@@ -281,9 +281,6 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
                 g.text((fx + frac_w / 2, mid - 4 * u), str(r), font=f_date, fill=INK_SOFT, anchor="md")
                 g.line((fx, mid, fx + frac_w, mid), fill=INK_SOFT, width=max(2, int(2 * u)))
                 g.text((fx + frac_w / 2, mid + 2 * u), "7", font=f_date, fill=INK_SOFT, anchor="ma")
-        else:
-            md = f"{d.month}/{d.day}"
-            g.text((cx - text_w(g, md, f_date) / 2, y + 56 * u), md, font=f_date, fill=INK_SOFT)
         if d == today:
             # 오늘은 대분수 밑에 빨간 선
             g.line((grid_l + col * i + 8 * u, y + 108 * u, grid_l + col * (i + 1) - 8 * u, y + 108 * u),

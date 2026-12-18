@@ -106,6 +106,10 @@ def main(folder):
 
     exams = sorted(items(folder, "exams"), key=lambda e: e["date"])
     upcoming = [e for e in exams if e["date"] >= today.isoformat()]
+    # 지난 시험이 있으면 그 다음 날부터 새로 센다 (지난 시험 기간 기록은 원그래프·주간 괄호에 넣지 않는다)
+    done_exams = [e["date"] for e in exams if e["date"] < today.isoformat()]
+    since = (datetime.date.fromisoformat(done_exams[-1]) + datetime.timedelta(days=1)).isoformat() if done_exams else "2026-10-26"
+    past = {k: v for k, v in past.items() if k >= since}
     wall = load(os.path.join(folder, "plan", "wall.json")) if os.path.exists(os.path.join(folder, "plan", "wall.json")) else {}
 
     table = items(folder, "timetable")
@@ -186,10 +190,10 @@ def main(folder):
     for e in exams:
         notes.setdefault(e["date"], []).append(SHORT.get(e["subject"], e["subject"]) + " 시험")
 
-    # 과목별 공부 시간 (기록 처음 10/26부터 오늘까지 한 공부 칸, 잠금화면 원그래프용)
+    # 과목별 공부 시간 (지난 시험 다음 날부터 오늘까지 한 공부 칸, 잠금화면 원그래프용)
     subj = {}
     for d in every.values():
-        if "2026-10-26" <= d["date"] <= today.isoformat() and isinstance(d.get("spans"), list):
+        if since <= d["date"] <= today.isoformat() and isinstance(d.get("spans"), list):
             for s, e, t, k in d["spans"]:
                 if k == "study":
                     subj[t or "공부"] = subj.get(t or "공부", 0) + slot_of(e) / 4 - slot_of(s) / 4
