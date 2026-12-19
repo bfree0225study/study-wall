@@ -211,7 +211,6 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
     # 크기는 정해 두고, 아래쪽 끝(y1)에 붙여 놓는다. 위쪽 한계(y0)에 닿으면 그만큼 작아진다.
     d = min((x1 - x0) * 0.42, y1 - y0 - 44 * u)
     top = y1 - d
-    g.text((x0, top - 44 * u), f"과목별 공부 · 총 {label(total)}", font=f_t, fill=INK_SOFT)
     box = (x0, top, x0 + d, top + d)
     a = -90.0
     for i, (v, k) in enumerate(main):
@@ -224,9 +223,6 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
         cy = ly + lh * (i + 0.5)
         g.rectangle((lx, cy - 9 * u, lx + 18 * u, cy + 9 * u), fill=PIE_COLORS[i % len(PIE_COLORS)])
         g.text((lx + 28 * u, cy), k, font=f_l, fill=INK, anchor="lm")
-        hm = round(v * 60)
-        g.text((x1 - 84 * u, cy), f"{hm // 60}:{hm % 60:02d}", font=f_l, fill=INK, anchor="rm")
-        g.text((x1, cy), f"{round(v / shown * 100)}%", font=f_l, fill=INK_SOFT, anchor="rm")
 
 
 def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_empty=BOTTOM_EMPTY, pie_top=0.05):
