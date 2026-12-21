@@ -50,6 +50,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .modes { display: flex; border: 1px solid var(--line); }
 .modes button { background: none; border: 0; padding: 6px 12px; cursor: pointer; }
 .modes button[aria-pressed="true"] { background: var(--blue-wash); color: var(--ink); }
+.periods { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+.periods button { background: none; border: 1px solid var(--line); padding: 4px 10px; cursor: pointer; font: inherit; font-size: 13.5px; color: var(--ink-2); }
+.periods button[aria-pressed="true"] { background: var(--blue-wash); color: var(--ink); }
 .mx { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.36em; line-height: 1.1; margin-left: 0.12em; letter-spacing: 0; }
 .mx i { font-style: normal; padding-inline: 0.15em; }
 .mx i:first-child { border-bottom: 0.08em solid currentColor; }
@@ -343,6 +346,28 @@ function setMode(m) {
   $('mode-general').setAttribute('aria-pressed', m === 'general');
   if (loaded) drawGrid();
 }
+
+/* ---------- 기간 (시험·방학 등으로 나눈 구간) ---------- */
+// plan/exams 의 시험 하나가 한 구간의 끝이다. 시험이 끝나면 다음 날부터 새 구간이 시작된다.
+// {start: 날짜, subject: 이름} 항목(예: 겨울방학)은 그 날부터 새 구간을 연다.
+// 지금 구간의 이름은 다가오는 시험 이름(없으면 "○○ 이후")이다. 과목별 공부 표는 고른 구간만 센다.
+let periodSel = null;
+function periods() {
+  const today = ymd(realToday()), ev = planItems('exams').map(e => e.start ? {d: e.start, kind: 'start', name: e.subject || '새 구간'} : {d: e.date, kind: 'exam', name: e.subject || '시험'}).filter(e => e.d).sort((a, b) => a.d < b.d ? -1 : 1);
+  const out = []; let s = '2026-10-26', name = null, lastExam = null;
+  for (const e of ev) {
+    if (e.kind === 'exam') {
+      if (e.d >= today) { name = name || e.name; break; }
+      out.push({name: name || e.name, s, e: e.d}); s = ymd(addDays(parse(e.d), 1)); name = null; lastExam = e.name;
+    } else if (e.d <= today) {
+      if (e.d > s) out.push({name: name || (lastExam ? lastExam + ' 이후' : '처음'), s, e: ymd(addDays(parse(e.d), -1))});
+      s = e.d; name = e.name;
+    }
+  }
+  out.push({name: name || (lastExam ? lastExam + ' 이후' : '전체'), s, e: today, open: true});
+  return out;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-period]'); if (b && loaded) { periodSel = Number(b.dataset.period); drawGrid(); } });
 
 /* ---------- 칸 칠하기 ---------- */
 // 저장 모양: days/<날짜> = {date, spans: [[시작, 끝, 글자, 종류]], sleep: 잔 시간}
@@ -820,7 +845,7 @@ function statHTML() {
   const cutDay = Object.keys(store.days).filter(d => d <= t && cellsOf(d).some(v => /미용실|이발/.test(v))).sort().pop();
   const facts = [['이발', cutDay ? between(parse(cutDay), realToday()) + '일 전' : '기록 없음'], ['하루 평균 공부', perDay === null ? '—' : h1(perDay)], ['평균 수면', sleepAvg === null ? '—' : h1(sleepAvg)], ['운동', exN + '회']];
   // 이번 시험 기간 총 공부: 기록 처음(10/26)부터 오늘까지 칠한 공부 칸을 모두 더한다
-  const examTotal = Object.keys(store.days).filter(d => d >= '2026-10-26' && d <= t).reduce((n, d) => n + cellsOf(d).filter(v => v.startsWith('study|')).length / PER, 0);
+  const examTotal = Object.keys(store.days).filter(d => d >= periods().pop().s && d <= t).reduce((n, d) => n + cellsOf(d).filter(v => v.startsWith('study|')).length / PER, 0);
   const hero = (mode !== 'general' && ex ? `<div class="big"><div class="value">D-${between(realToday(), parse(ex.date))}<small class="past">총 ${h1(examTotal)}</small></div><div class="sub">${md(ex.date)} ${esc(ex.subject || '')}</div></div>` : '')
     + `<div class="big"><div class="label">${pWeek ? md(ds[0]) + '~' + md(ds[6]) + ' ' : '이번 주 '}공부 시간</div><div class="value">${h1(weekH)}${pastAvg === null ? '' : `<small class="past">(${h1(pastAvg)})</small>`}</div></div>`
     + `<div class="facts">${facts.map(([k, v]) => `<div class="fact"><span class="label">${k}</span><span class="num">${v}</span></div>`).join('')}</div>`;
@@ -829,11 +854,13 @@ function statHTML() {
   // 과목별 (이번 주 / 누적)
   const week = {}, total = {};
   W.forEach(x => Object.entries(x.subj).forEach(([k, v]) => week[k] = (week[k] || 0) + v));
-  allDates().forEach(d => Object.entries(dayStat(d).subj).forEach(([k, v]) => total[k] = (total[k] || 0) + v));
+  const pl = periods(), pi = Math.min(periodSel ?? pl.length - 1, pl.length - 1), per = pl[pi];
+  allDates().filter(d => d >= per.s && d <= per.e && d <= t).forEach(d => Object.entries(dayStat(d).subj).forEach(([k, v]) => total[k] = (total[k] || 0) + v));
+  const periodBtns = pl.length > 1 ? `<div class="periods" role="group" aria-label="기간 선택">${pl.map((p, i) => `<button type="button" data-period="${i}" aria-pressed="${i === pi}">${esc(p.name)} ${md(p.s)}~${p.open ? '' : md(p.e)}</button>`).join('')}</div>` : '';
   const names = BASE_LABELS.filter(l => l.type === 'study').map(l => l.t);  // 과목별 표에는 기본 과목만 (직접 만든 항목 제외)
   const rows = names.map(s => ({s, w: week[s] || 0, a: total[s] || 0})).filter(r => r.w > 0).sort((a, b) => b.w - a.w || b.a - a.a);
   const allRows = names.map(s => ({s, w: total[s] || 0, a: total[s] || 0})).filter(r => r.w > 0).sort((a, b) => b.w - a.w), allH = allRows.reduce((n, r) => n + r.w, 0);
-  const subjectTbl = (title, withTotal, rs = rows, denom = weekH) => { const mx = Math.max(1, ...rs.map(r => r.w)); return `<section class="block"><h2>${title}</h2><table><thead><tr><th>과목</th><th>시간 막대</th><th class="r">시간</th><th class="r">${withTotal ? '누적' : '비중'}</th></tr></thead><tbody>${rs.map(r =>
+  const subjectTbl = (title, withTotal, rs = rows, denom = weekH) => { const mx = Math.max(1, ...rs.map(r => r.w)); return `<section class="block"><h2>${title}</h2>${periodBtns}<table><thead><tr><th>과목</th><th>시간 막대</th><th class="r">시간</th><th class="r">${withTotal ? '누적' : '비중'}</th></tr></thead><tbody>${rs.map(r =>
     `<tr><td>${esc(r.s)}</td><td class="barcell"><span class="track"><span class="fill" style="width:${r.w / mx * 100}%"></span></span></td><td class="num r">${h1(r.w)}</td><td class="num r">${withTotal ? h1(r.a) : (denom ? Math.round(r.w / denom * 100) : 0) + '%'}</td></tr>`).join('')}</tbody></table></section>`; };
 
   // 생활 기록 표
@@ -892,7 +919,7 @@ function statHTML() {
 
   $('sheet').innerHTML = mode === 'general'
     ? subjectTbl('과목별 공부 시간', true) + weekday + trend + monthTbl + life + ttb
-    : trend + subjectTbl('과목별 공부 시간 배분 · 전체 기록', false, allRows, allH) + life + ttb;
+    : trend + subjectTbl(`과목별 공부 시간 배분 · ${esc(per.name)}`, false, allRows, allH) + life + ttb;
 }
 
 
