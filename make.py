@@ -351,7 +351,8 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
 
         # 지나지 않은 날(오늘 포함)의 남은 일정만 흐리게
         if d >= today:
-            weekly = [p for p in data.get("weekly", []) if p["dow"] == WD[i]]
+            off = any(a <= d.isoformat() <= b for a, b in data.get("noschool", []))   # 방학에는 학교 시간표를 그리지 않는다
+            weekly = [p for p in data.get("weekly", []) if p["dow"] == WD[i] and not (off and p["k"] == "school")]
             dated = [p for p in data.get("plan", []) if p["d"] == d.isoformat()]
             done = [(hours(s), hours(e)) for s, e, _, _ in rec.get("blocks", [])]
             skips = [(hours(s), hours(e)) for s, e in rec.get("skips", [])]

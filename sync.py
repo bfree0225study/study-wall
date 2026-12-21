@@ -104,7 +104,8 @@ def main(folder):
         else:
             days[d["date"]] = {"sleep": [], "blocks": from_logs(d)}
 
-    exams = sorted(items(folder, "exams"), key=lambda e: e["date"])
+    exams_all = items(folder, "exams")
+    exams = sorted((e for e in exams_all if e.get("date")), key=lambda e: e["date"])   # 방학 같은 구간 항목(start)은 시험이 아니다
     upcoming = [e for e in exams if e["date"] >= today.isoformat()]
     # 지난 시험이 있으면 그 다음 날부터 새로 센다 (지난 시험 기간 기록은 원그래프·주간 괄호에 넣지 않는다)
     done_exams = [e["date"] for e in exams if e["date"] < today.isoformat()]
@@ -199,6 +200,7 @@ def main(folder):
                     subj[t or "공부"] = subj.get(t or "공부", 0) + slot_of(e) / 4 - slot_of(s) / 4
 
     data = {"subj": subj, "exam": {"name": wall.get("name", "시험"), "date": upcoming[0]["date"]} if upcoming else None,
+            "noschool": [[e["start"], e.get("end", "9999-12-31")] for e in exams_all if e.get("noSchool") and e.get("start")],
             "days": days, "past": past, "weekly": weekly, "plan": plan, "notes": notes,
             "todos": todos}  # 기록장에서 정한 순서(우선순위) 그대로
     sfx = os.environ.get("WALL_SUFFIX", "")  # 시험 기간에는 data_new.json으로 따로 쓴다

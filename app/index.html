@@ -352,6 +352,8 @@ function setMode(m) {
 // {start: 날짜, subject: 이름} 항목(예: 겨울방학)은 그 날부터 새 구간을 연다.
 // 지금 구간의 이름은 다가오는 시험 이름(없으면 "○○ 이후")이다. 과목별 공부 표는 고른 구간만 센다.
 let periodSel = null;
+// {start, end, noSchool: true} 항목(방학)이 덮는 날에는 학교 시간표를 깔지 않는다.
+const noSchool = d => planItems('exams').some(e => e.noSchool && e.start && e.start <= d && (!e.end || d <= e.end));
 function periods() {
   const today = ymd(realToday()), ev = planItems('exams').map(e => e.start ? {d: e.start, kind: 'start', name: e.subject || '새 구간'} : {d: e.date, kind: 'exam', name: e.subject || '시험'}).filter(e => e.d).sort((a, b) => a.d < b.d ? -1 : 1);
   const out = []; let s = '2026-10-26', name = null, lastExam = null;
@@ -481,7 +483,8 @@ function timetableCells(date, a) {
   const dow = WD[wdIdx(new Date(date + 'T00:00'))];
   const parts = splitFor(date);
   const runs = partRuns(a);
-  planItems('timetable').filter(x => x.day === dow).forEach(x => {
+  const off = noSchool(date);
+  planItems('timetable').filter(x => x.day === dow && !(off && x.kind === '학교')).forEach(x => {   // 방학에는 학교 시간표를 깔지 않는다
     if (x.kind === '운동' && runs.some(r => r.s < timeSlot(x.end) && timeSlot(x.start) < r.e)) return;   // 직접 칠한 운동이 그 시간을 대신한다
     const v = (x.kind === '운동' ? 'plan-other|' : x.kind === '학교' ? 'plan-school|' : 'plan-study|') + (parts.get(x) || x.title);
     for (let i = timeSlot(x.start); i < timeSlot(x.end) && i < SLOTS; i++) if (!a[i]) o[i] = v;
