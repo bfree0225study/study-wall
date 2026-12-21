@@ -108,7 +108,7 @@ def main(folder):
     exams = sorted((e for e in exams_all if e.get("date")), key=lambda e: e["date"])   # 방학 같은 구간 항목(start)은 시험이 아니다
     upcoming = [e for e in exams if e["date"] >= today.isoformat()]
     # 지난 시험이 있으면 그 다음 날부터 새로 센다 (지난 시험 기간 기록은 원그래프·주간 괄호에 넣지 않는다)
-    done_exams = [e["date"] for e in exams if e["date"] < today.isoformat()]
+    done_exams = [e["date"] for e in exams if e["date"] < today.isoformat() and not e.get("dday")]   # 방학식·개학 같은 D-day 항목은 기간을 나누지 않는다
     since = (datetime.date.fromisoformat(done_exams[-1]) + datetime.timedelta(days=1)).isoformat() if done_exams else "2026-10-26"
     past = {k: v for k, v in past.items() if k >= since}
     wall = load(os.path.join(folder, "plan", "wall.json")) if os.path.exists(os.path.join(folder, "plan", "wall.json")) else {}
@@ -189,7 +189,7 @@ def main(folder):
             if k.startswith("plan-"):
                 plan.append({"d": date, "s": s, "e": e, "t": t, "k": "study" if k == "plan-study" else "other"})
     for e in exams:
-        notes.setdefault(e["date"], []).append(SHORT.get(e["subject"], e["subject"]) + " 시험")
+        notes.setdefault(e["date"], []).append(SHORT.get(e["subject"], e["subject"]) + ("" if e.get("dday") else " 시험"))
 
     # 과목별 공부 시간 (지난 시험 다음 날부터 오늘까지 한 공부 칸, 잠금화면 원그래프용)
     subj = {}
@@ -199,7 +199,7 @@ def main(folder):
                 if k == "study":
                     subj[t or "공부"] = subj.get(t or "공부", 0) + slot_of(e) / 4 - slot_of(s) / 4
 
-    data = {"subj": subj, "exam": {"name": wall.get("name", "시험"), "date": upcoming[0]["date"]} if upcoming else None,
+    data = {"subj": subj, "exam": {"name": upcoming[0].get("subject") or wall.get("name", "시험"), "date": upcoming[0]["date"]} if upcoming else None,
             "noschool": [[e["start"], e.get("end", "9999-12-31")] for e in exams_all if e.get("noSchool") and e.get("start")],
             "days": days, "past": past, "weekly": weekly, "plan": plan, "notes": notes,
             "todos": todos}  # 기록장에서 정한 순서(우선순위) 그대로
