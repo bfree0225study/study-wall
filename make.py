@@ -227,13 +227,16 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
 
 def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_empty=BOTTOM_EMPTY, pie_top=0.05):
     # 저장소에 PAUSE 파일이 있으면 아무것도 그리지 않은 빈 화면을 만든다 (잠시 쉬고 싶을 때). 지우면 다시 그린다.
-    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "PAUSE")):
-        Image.new("RGB", (W, H), PAPER).save(out)
-        return
+    paused = os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "PAUSE"))
     u = W / 1080
     im = Image.new("RGB", (W * SS, H * SS), PAPER)
     g = ImageDraw.Draw(im)
     u *= SS
+    if paused:   # 쉬는 중에는 D-day만 원래 자리에 그린다
+        margin = 48 * u
+        header(g, data, today, W * SS, margin, W * SS - margin, H * SS * top_empty, u)
+        im.resize((W, H), Image.LANCZOS).save(out)
+        return
     if BACKDROP:
         BACKDROP(g, W * SS, H * SS, u)
     W, H = W * SS, H * SS
