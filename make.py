@@ -248,8 +248,6 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
     y0 = H * top_empty
     y, dday_end = header(g, data, today, W, L, R, y0, u)
     todo_top = todo_list(g, data, today, dday_end, R, y0, u, todo_scale)
-    # 시계 자리 오른편, D-day 줄 높이까지 내려 그린다. 할 일이 있으면 그 위로 올라간다.
-    subject_pie(g, data, W * 0.52, R, H * pie_top, min(y0 + 110 * u, todo_top - 10 * u), u)
 
     _n = datetime.datetime.now(KST)
     now_h = _n.hour + _n.minute / 60

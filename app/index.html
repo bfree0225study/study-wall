@@ -128,6 +128,19 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .todo #todo-msg { margin: 0; font-size: 12.5px; color: var(--ink-2); }
 .todo #todo-msg button { background: none; border: 1px solid var(--line); margin-left: 6px; padding: 2px 8px; cursor: pointer; }
 .todo #todo-t { width: 12em; }
+.lec { padding: 8px 0 10px; border-top: 1px solid var(--line); }
+.lec .hd { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.lec .hd h3 { margin: 0; font-size: 14px; }
+.lec .hd span { font-size: 13px; color: var(--ink-2); }
+.lec .row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.lec .nm { width: 3.6em; }
+.lec .bx { display: flex; gap: 3px; flex-wrap: wrap; }
+.lec .bx i, .lec .bx button { width: 16px; height: 16px; border: 1px solid var(--ink-2); background: none; padding: 0; display: inline-block; }
+.lec .bx button { background: var(--done-blue); border-color: var(--done-blue); cursor: pointer; }
+.lec .bx button.over { background: var(--ink-2); border-color: var(--ink-2); }
+.lec .ct { font-size: 13px; color: var(--ink-2); min-width: 3.2em; }
+.lec .add { margin-left: auto; background: none; border: 1px solid var(--line); padding: 2px 10px; cursor: pointer; font: inherit; }
+.lec .tot { font-size: 12.5px; color: var(--ink-2); width: 4.6em; text-align: right; }
 .subj { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 18px; padding: 4px 0 10px; border-top: 1px solid var(--line); }
 .subj h3 { margin: 8px 0 2px; font-size: 14px; }
 .subj ul { list-style: none; margin: 0; padding: 0; }
@@ -285,6 +298,7 @@ tr:last-child > * { border-bottom: 0; }
         <button class="act" type="submit">추가</button>
       </form>
     </div>
+    <div class="lec" id="lec"></div>
     <div class="subj" id="subj"></div>
     <div class="pg" id="pg"></div>
     <div class="pfoot"><span id="p-sum"></span><span id="p-msg" role="status">불러오는 중입니다.</span></div>
@@ -325,9 +339,9 @@ let store = {days: {}, plan: {}};
 const planItems = k => (store.plan[k] && Array.isArray(store.plan[k].items)) ? store.plan[k].items : [];
 const BASE_LABELS = [
   {t: '수면', type: 'sleep'},
-  {t: '영어', type: 'study', subject: '영어'}, {t: '미적', type: 'study', subject: '미적'}, {t: '기하', type: 'study', subject: '기하'},
-  {t: '물질', type: 'study', subject: '물질'}, {t: '국어', type: 'study', subject: '국어'},
-  {t: '역학', type: 'study', subject: '역학'}, {t: '공부', type: 'study', subject: '공부'},
+  // 겨울방학 과목 (2026-12-22에 바꿈. 기말 때 과목은 미적·기하·물질·국어·역학이었다)
+  {t: '확통', type: 'study', subject: '확통'}, {t: '미적Ⅱ', type: 'study', subject: '미적Ⅱ'}, {t: '화학', type: 'study', subject: '화학'},
+  {t: '물리', type: 'study', subject: '물리'}, {t: '영어', type: 'study', subject: '영어'}, {t: '공부', type: 'study', subject: '공부'},
   {t: '등', type: 'other', kind: '운동'}, {t: '가슴', type: 'other', kind: '운동'},
   {t: '하체', type: 'other', kind: '운동'}, {t: '수행', type: 'other', kind: '기타'}];
 const labels = () => [...BASE_LABELS, ...planItems('labels')];
@@ -658,6 +672,45 @@ $('todo-add').addEventListener('submit', e => {
   $('todo-t').value = ''; $('todo-d').value = ''; $('todo-r').value = '';
 });
 
+/* ---------- 이번 주 강의 (방학 계획) ---------- */
+// 한 주(월~일) 동안 과목별로 들을 강의 수가 목표다. 하루에 몇 강을 듣든 자유이고, 주간 목표를 채우는 게 목표.
+// +1을 누르면 오늘 날짜로 한 강이 기록된다. 칠해진 네모를 누르면 이번 주 마지막 기록 하나가 지워진다.
+// 기록은 plan/wall 의 lec 에 [{d: 날짜, s: 과목}] 으로, 목표는 goals 에 {과목: 주당 강의 수} 로 둔다.
+const LEC_GOALS = {'확통': 5, '미적Ⅱ': 3, '화학': 2, '물리': 0};
+const wallDoc = () => store.plan.wall || {};
+const lecLogs = () => Array.isArray(wallDoc().lec) ? wallDoc().lec : [];
+const lecGoals = () => Object.assign({}, LEC_GOALS, wallDoc().goals || {});
+async function saveWall(doc) {
+  store.plan.wall = doc; drawLec();
+  try { await call('save', [{key: 'plan/wall', doc}]); }
+  catch (e) { $('lec').insertAdjacentHTML('beforeend', '<p class="note">저장하지 못했습니다. 새로고침한 뒤 다시 해 주세요.</p>'); }
+}
+function drawLec() {
+  const t = ymd(realToday()), mon = ymd(addDays(realToday(), -wdIdx(realToday()))), logs = lecLogs(), goals = lecGoals();
+  const wk = logs.filter(x => x.d >= mon && x.d <= t);
+  let done = 0, goal = 0;
+  const rows = Object.keys(goals).map(n => {
+    const g = goals[n], c = wk.filter(x => x.s === n).length, tot = logs.filter(x => x.s === n).length;
+    done += Math.min(c, g); goal += g;
+    const boxes = Array.from({length: Math.max(g, c)}, (_, i) => i < c ? `<button type="button" class="${i >= g ? 'over' : ''}" data-lec-del="${esc(n)}" aria-label="${esc(n)} 기록 하나 지우기"></button>` : '<i></i>').join('');
+    return `<div class="row"><span class="nm">${esc(n)}</span><span class="bx">${boxes}</span><span class="ct">${g ? `${c}/${g}` : (c ? c + '강' : '')}</span><button type="button" class="add" data-lec-add="${esc(n)}">+1</button><span class="tot">누적 ${tot}강</span></div>`;
+  }).join('');
+  const left = 6 - Math.min(wdIdx(realToday()), 6);   // 토요일까지 남은 날 (일요일은 쉬는 날)
+  $('lec').innerHTML = `<div class="hd"><h3>이번 주 강의</h3><span>${done}/${goal}${goal - done > 0 ? ` · 남은 ${goal - done}강${left > 0 ? `, 토요일까지 ${left}일` : ''}` : ' · 다 채움'}</span></div>${rows}`;
+}
+$('lec').addEventListener('click', e => {
+  if (!loaded) return;
+  const a = e.target.closest('[data-lec-add]'), d = e.target.closest('[data-lec-del]');
+  if (!a && !d) return;
+  const doc = Object.assign({}, wallDoc()), logs = [...lecLogs()], t = ymd(realToday());
+  if (a) logs.push({d: t, s: a.dataset.lecAdd});
+  else {
+    const mon = ymd(addDays(realToday(), -wdIdx(realToday())));
+    for (let i = logs.length - 1; i >= 0; i--) if (logs[i].s === d.dataset.lecDel && logs[i].d >= mon) { logs.splice(i, 1); break; }
+  }
+  doc.lec = logs; saveWall(doc);
+});
+
 /* ---------- 과목별 할 일 ---------- */
 // 과목마다 할 것을 적어 둔다. 누르면 끝낸 것으로 지워지고(되돌리기 가능), 잠금화면 할 일 목록에는 나오지 않는다.
 // 할 일과 같은 곳(plan/tasks)에 subj(과목 이름)를 붙여 저장한다.
@@ -933,7 +986,7 @@ async function refresh() {
   store = {days: Object.fromEntries((got.days || []).filter(d => d && d.date).map(d => [d.date, d])), plan: got.plan || {}};
   if (!mode) setMode(firstMode());
   loaded = true;
-  drawTodos(); drawSubj();
+  drawTodos(); drawSubj(); drawLec();
   if (pDrag) return;
   drawPens(); drawGrid();
 }
