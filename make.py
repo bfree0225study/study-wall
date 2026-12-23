@@ -84,25 +84,6 @@ def label(n):
     return f"{m // 60}:{m % 60:02d}" if m % 60 else str(m // 60)   # 딱 떨어지면 정수로
 
 
-def past_at_this_point(data, monday, today, now_h):
-    """주간 공부 옆 괄호: 지난 주들이 월요일부터 오늘과 같은 요일(그 날은 now_h시까지)까지 공부한 시간 중 가장 많았던 값.
-    공부 기록이 있는 주만 센다."""
-    best = None
-    for w in range(1, 60):
-        mon = monday - datetime.timedelta(days=7 * w)
-        upto, whole = 0.0, 0.0
-        for i in range(7):
-            for s, e in data.get("past", {}).get((mon + datetime.timedelta(days=i)).isoformat(), []):
-                whole += hours(e) - hours(s)
-                if i < today.weekday():
-                    upto += hours(e) - hours(s)
-                elif i == today.weekday():
-                    upto += max(0, min(hours(e), now_h) - hours(s))
-        if whole > 0:
-            best = upto if best is None else max(best, upto)
-    return best
-
-
 def text_w(g, s, f):
     return g.textlength(s, font=f)
 
@@ -438,9 +419,7 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
 
     # 하루 평균 공부는 전날까지의 평균이다 (오늘은 아직 끝나지 않았으므로 뺀다). 월요일에는 지난 날이 없어 '–'.
     prior = [t for t in totals[:today.weekday()] if t is not None]
-    past = past_at_this_point(data, dates[0], today, 24)   # 시각과 상관없이 월요일부터 오늘 하루 끝까지, 지난 주들 중 최고
     stats = [("주간 공부", label(week_study)),
-             *([("", f"({label(past)})")] if past is not None else []),
              ("하루 평균 공부", label(sum(prior) / len(prior)) if prior else "–"),
              ("평균 수면", label(sleep_hours / sleep_days) if sleep_days else "–")]
     footer(g, stats, L, R, bottom + total_h, u)

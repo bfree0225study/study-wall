@@ -532,7 +532,6 @@ function drawCol(date) {
   drawSum();
 }
 // 날짜 아래 합계.
-let pastDay = null;
 function paintSum(date) {
   const sum = document.querySelector(`.psum[data-d="${date}"]`); if (!sum || !pCells[date]) return;
   const h = pCells[date].filter(v => v.startsWith('study|')).length / PER;
@@ -882,21 +881,6 @@ function statHTML() {
   const sl = W.filter(x => x.sleep > 0), sleepAvg = sl.length ? sl.reduce((n, x) => n + x.sleep, 0) / sl.length : null;
   const exN = W.filter(x => x.ex > 0).length;
   const ex = planItems('exams').filter(e => e.date >= t).sort((a, b) => a.date < b.date ? -1 : 1)[0];
-  // 주간 공부 옆 괄호: 지난 주들이 월요일부터 오늘과 같은 요일 하루 끝까지 공부한 시간 중 가장 많았던 값. 공부 기록이 있는 주만 센다.
-  let pastAvg = null;
-  pastDay = null;
-  if (!pWeek) {
-    const now = new Date(), nowSlot = Math.floor((now.getHours() * 60 + now.getMinutes()) / 15), wi = wdIdx(now), weeks = [], fulls = [];
-    const first = Object.keys(store.days).sort()[0];
-    for (let w = 1; first && ymd(addDays(parse(ds[0]), -7 * w + 6)) >= first; w++) {
-      const per = Array(7).fill(0), full = Array(7).fill(0); let whole = 0;
-      for (let i = 0; i < 7; i++) cellsOf(ymd(addDays(parse(ds[0]), -7 * w + i))).forEach((v, k) => { if (!v.startsWith('study|')) return; whole++; if (i < wi || (i === wi && k < nowSlot)) per[i] += 1 / PER; if (i <= wi) full[i] += 1 / PER; });
-      if (whole) { weeks.push(per); fulls.push(full); }
-    }
-    if (weeks.length) {
-      pastAvg = Math.max(...fulls.map(p => p.slice(0, wi + 1).reduce((a, b) => a + b, 0)));
-    }
-  }
   ds.forEach(paintSum);
   // 마지막 이발: 오늘까지 칸 이름에 "미용실"이나 "이발"이 들어간 가장 최근 날 (연하게 칠해 둔 예약이 지나간 것도 센다)
   const cutDay = Object.keys(store.days).filter(d => d <= t && cellsOf(d).some(v => /미용실|이발/.test(v))).sort().pop();
@@ -904,7 +888,7 @@ function statHTML() {
   // 이번 시험 기간 총 공부: 기록 처음(10/26)부터 오늘까지 칠한 공부 칸을 모두 더한다
   const examTotal = Object.keys(store.days).filter(d => d >= periods().pop().s && d <= t).reduce((n, d) => n + cellsOf(d).filter(v => v.startsWith('study|')).length / PER, 0);
   const hero = (ex && (mode !== 'general' || ex.dday) ? `<div class="big"><div class="value">D-${between(realToday(), parse(ex.date))}${ex.dday ? '' : `<small class="past">총 ${h1(examTotal)}</small>`}</div><div class="sub">${md(ex.date)} ${esc(ex.subject || '')}</div></div>` : '')
-    + `<div class="big"><div class="label">${pWeek ? md(ds[0]) + '~' + md(ds[6]) + ' ' : '이번 주 '}공부 시간</div><div class="value">${h1(weekH)}${pastAvg === null ? '' : `<small class="past">(${h1(pastAvg)})</small>`}</div></div>`
+    + `<div class="big"><div class="label">${pWeek ? md(ds[0]) + '~' + md(ds[6]) + ' ' : '이번 주 '}공부 시간</div><div class="value">${h1(weekH)}</div></div>`
     + `<div class="facts">${facts.map(([k, v]) => `<div class="fact"><span class="label">${k}</span><span class="num">${v}</span></div>`).join('')}</div>`;
   $('hero').innerHTML = hero;
 
