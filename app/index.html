@@ -132,15 +132,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lec .hd { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
 .lec .hd h3 { margin: 0; font-size: 14px; }
 .lec .hd span { font-size: 13px; color: var(--ink-2); }
-.lec .row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
-.lec .nm { width: 3.6em; }
-.lec .bx { display: flex; gap: 3px; flex-wrap: wrap; }
-.lec .bx i, .lec .bx button { width: 16px; height: 16px; border: 1px solid var(--ink-2); background: none; padding: 0; display: inline-block; }
-.lec .bx button { background: var(--done-blue); border-color: var(--done-blue); cursor: pointer; }
-.lec .bx button.over { background: var(--ink-2); border-color: var(--ink-2); }
-.lec .ct { font-size: 13px; color: var(--ink-2); min-width: 3.2em; }
-.lec .add { margin-left: auto; background: none; border: 1px solid var(--line); padding: 2px 10px; cursor: pointer; font: inherit; }
-.lec .tot { font-size: 12.5px; color: var(--ink-2); width: 4.6em; text-align: right; }
+.lec .row { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; }
+.lec .row.today { border-left: 3px solid var(--done-blue); padding-left: 6px; }
+.lec .nm { width: 6.8em; white-space: nowrap; flex: none; font-size: 13px; }
+.lec .bx { display: flex; gap: 5px; flex-wrap: wrap; }
+.lec .it { border: 1px solid var(--line); background: none; padding: 4px 9px; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
+.lec .it[aria-pressed="true"] { background: var(--done-blue); border-color: var(--done-blue); color: #fff; }
+.lec .mv { border: 1px solid var(--line); background: none; padding: 1px 10px; margin-left: 6px; font: inherit; color: inherit; cursor: pointer; }
+.lec .mv:disabled { opacity: .3; }
+.lec .all { font-size: 12.5px; color: var(--ink-2); margin-top: 6px; }
 .subj { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 18px; padding: 4px 0 10px; border-top: 1px solid var(--line); }
 .subj h3 { margin: 8px 0 2px; font-size: 14px; }
 .subj ul { list-style: none; margin: 0; padding: 0; }
@@ -672,42 +672,63 @@ $('todo-add').addEventListener('submit', e => {
 });
 
 /* ---------- 이번 주 강의 (방학 계획) ---------- */
-// 한 주(월~일) 동안 과목별로 들을 강의 수가 목표다. 하루에 몇 강을 듣든 자유이고, 주간 목표를 채우는 게 목표.
-// +1을 누르면 오늘 날짜로 한 강이 기록된다. 칠해진 네모를 누르면 이번 주 마지막 기록 하나가 지워진다.
-// 기록은 plan/wall 의 lec 에 [{d: 날짜, s: 과목}] 으로, 목표는 goals 에 {과목: 주당 강의 수} 로 둔다.
-const LEC_GOALS = {'확통': 5, '미적Ⅱ': 3, '화학': 2, '물리': 0};
+// 겨울방학 일정표(12/29~3/5). 날짜별 강의를 그날 끝내고, 못 한 것은 그 주 토·일에 한다.
+// 끝낸 강의는 plan/wall 의 lecDone 에 ['확통:7', ...] 로 둔다. 미리 하거나 밀려 해도 되게 아무 칸이나 누를 수 있다.
+const LEC_SUBJ = ['확통', '미적Ⅱ', '화학'];
+// '월/일': [확통, 미적Ⅱ, 화학] 강의 번호
+const LEC_PLAN = {
+  '12/29':['6','','1'], '12/30':['7 8','',''], '12/31':['10','4',''],
+  '1/4':['','','2'], '1/5':['','5 6',''], '1/6':['11 12','',''], '1/7':['','','6'], '1/8':['13 14','',''],
+  '1/11':['16','7',''], '1/12':['','','8'], '1/13':['','8 9',''], '1/14':['17','',''], '1/15':['19 20','',''],
+  '1/18':['','10 11',''], '1/19':['','','12'], '1/20':['21 22','',''], '1/21':['','12 13',''], '1/22':['24 25','',''],
+  '1/25':['','','13'], '1/26':['26 27','',''], '1/27':['','14 16',''], '1/28':['28','',''], '1/29':['','','17'],
+  '2/1':['','17 18',''], '2/2':['29 30','',''], '2/3':['32 33','',''], '2/4':['34','19',''], '2/5':['','','18'],
+  '2/10':['36','20',''], '2/11':['','','20'], '2/12':['37 38','',''],
+  '2/15':['','21 22',''], '2/16':['39','23',''], '2/17':['','','21'], '2/18':['40','',''], '2/19':['42','',''],
+  '2/22':['','24 25',''], '2/23':['','','25'], '2/24':['43 44','',''], '2/25':['45 46','',''], '2/26':['','','28'],
+  '3/1':['48','26',''], '3/2':['','27 28',''], '3/3':['49','29',''], '3/4':['','','30'], '3/5':['50','','']
+};
+const LEC_ITEMS = Object.entries(LEC_PLAN).flatMap(([k, v]) => {
+  const [m, d] = k.split('/').map(Number), date = `${m === 12 ? 2026 : 2027}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return v.flatMap((nums, i) => nums.split(' ').filter(Boolean).map(n => ({date, subj: LEC_SUBJ[i], n, id: `${LEC_SUBJ[i]}:${n}`})));
+});
 const wallDoc = () => store.plan.wall || {};
-const lecLogs = () => Array.isArray(wallDoc().lec) ? wallDoc().lec : [];
-const lecGoals = () => Object.assign({}, LEC_GOALS, wallDoc().goals || {});
+const lecDone = () => new Set(Array.isArray(wallDoc().lecDone) ? wallDoc().lecDone : []);
+const lecMonday = d => addDays(d, -wdIdx(d));
+let lecWeek = 0;   // 이번 주에서 몇 주 옮겨 보는지
 async function saveWall(doc) {
   store.plan.wall = doc; drawLec();
   try { await call('save', [{key: 'plan/wall', doc}]); }
   catch (e) { $('lec').insertAdjacentHTML('beforeend', '<p class="note">저장하지 못했습니다. 새로고침한 뒤 다시 해 주세요.</p>'); }
 }
 function drawLec() {
-  const t = ymd(realToday()), mon = ymd(addDays(realToday(), -wdIdx(realToday()))), logs = lecLogs(), goals = lecGoals();
-  const wk = logs.filter(x => x.d >= mon && x.d <= t);
-  let done = 0, goal = 0;
-  const rows = Object.keys(goals).map(n => {
-    const g = goals[n], c = wk.filter(x => x.s === n).length, tot = logs.filter(x => x.s === n).length;
-    done += Math.min(c, g); goal += g;
-    const boxes = Array.from({length: Math.max(g, c)}, (_, i) => i < c ? `<button type="button" class="${i >= g ? 'over' : ''}" data-lec-del="${esc(n)}" aria-label="${esc(n)} 기록 하나 지우기"></button>` : '<i></i>').join('');
-    return `<div class="row"><span class="nm">${esc(n)}</span><span class="bx">${boxes}</span><span class="ct">${g ? `${c}/${g}` : (c ? c + '강' : '')}</span><button type="button" class="add" data-lec-add="${esc(n)}">+1</button><span class="tot">누적 ${tot}강</span></div>`;
+  const today = ymd(realToday()), done = lecDone();
+  const first = LEC_ITEMS[0].date, last = LEC_ITEMS[LEC_ITEMS.length - 1].date;
+  if (today > ymd(addDays(new Date(last + 'T00:00'), 9))) { $('lec').innerHTML = ''; return; }
+  const start = addDays(lecMonday(realToday()), lecWeek * 7), from = ymd(start), to = ymd(addDays(start, 6));
+  const week = LEC_ITEMS.filter(x => x.date >= from && x.date <= to);
+  const late = LEC_ITEMS.filter(x => x.date < from && !done.has(x.id));
+  const btn = x => `<button type="button" class="it" data-lec="${esc(x.id)}" aria-pressed="${done.has(x.id)}">${esc(x.subj)} ${x.n}강</button>`;
+  const md = d => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
+  const rows = [...new Set(week.map(x => x.date))].map(d => {
+    const items = week.filter(x => x.date === d), wd = '월화수목금토일'[wdIdx(new Date(d + 'T00:00'))];
+    const miss = d < today && items.some(x => !done.has(x.id));
+    return `<div class="row${d === today ? ' today' : ''}"><span class="nm">${md(d)} ${wd}${d === today ? ' 오늘' : miss ? ' 밀림' : ''}</span><span class="bx">${items.map(btn).join('')}</span></div>`;
   }).join('');
-  const left = 6 - Math.min(wdIdx(realToday()), 6);   // 토요일까지 남은 날 (일요일은 쉬는 날)
-  $('lec').innerHTML = `<div class="hd"><h3>이번 주 강의</h3><span>${done}/${goal}${goal - done > 0 ? ` · 남은 ${goal - done}강${left > 0 ? `, 토요일까지 ${left}일` : ''}` : ' · 다 채움'}</span></div>${rows}`;
+  const n = week.filter(x => done.has(x.id)).length;
+  const all = LEC_SUBJ.map(s => { const l = LEC_ITEMS.filter(x => x.subj === s); return `${s} ${l.filter(x => done.has(x.id)).length}/${l.length}`; }).join(' · ');
+  $('lec').innerHTML = `<div class="hd"><h3>${lecWeek ? `${md(from)}~${md(to)} 강의` : '이번 주 강의'}</h3><span>${week.length ? `${n}/${week.length}` : ''}
+    <button type="button" class="mv" data-lec-week="-1" aria-label="지난 주"${from <= first ? ' disabled' : ''}>‹</button><button type="button" class="mv" data-lec-week="1" aria-label="다음 주"${to >= last ? ' disabled' : ''}>›</button></span></div>
+    ${late.length ? `<div class="row"><span class="nm">지난 주</span><span class="bx">${late.map(btn).join('')}</span></div>` : ''}
+    ${rows || '<p class="note">이 주에는 잡힌 강의가 없습니다.</p>'}<div class="all">전체 ${all}</div>`;
 }
 $('lec').addEventListener('click', e => {
-  if (!loaded) return;
-  const a = e.target.closest('[data-lec-add]'), d = e.target.closest('[data-lec-del]');
-  if (!a && !d) return;
-  const doc = Object.assign({}, wallDoc()), logs = [...lecLogs()], t = ymd(realToday());
-  if (a) logs.push({d: t, s: a.dataset.lecAdd});
-  else {
-    const mon = ymd(addDays(realToday(), -wdIdx(realToday())));
-    for (let i = logs.length - 1; i >= 0; i--) if (logs[i].s === d.dataset.lecDel && logs[i].d >= mon) { logs.splice(i, 1); break; }
-  }
-  doc.lec = logs; saveWall(doc);
+  const mv = e.target.closest('[data-lec-week]'), it = e.target.closest('[data-lec]');
+  if (mv) { lecWeek += Number(mv.dataset.lecWeek); drawLec(); return; }
+  if (!loaded || !it) return;
+  const done = lecDone(), id = it.dataset.lec;
+  done.has(id) ? done.delete(id) : done.add(id);
+  saveWall(Object.assign({}, wallDoc(), {lecDone: [...done]}));
 });
 
 /* ---------- 과목별 할 일 ---------- */
