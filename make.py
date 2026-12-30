@@ -12,6 +12,7 @@ data.json 구조
 import datetime
 import json
 import os
+import re
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -206,6 +207,41 @@ def subject_pie(g, data, x0, x1, y0, y1, u):
         g.text((lx + 28 * u, cy), k, font=f_l, fill=INK, anchor="lm")
 
 
+def lectures(today):
+    """앱(app/index.html)의 방학 강의 일정표를 읽어 [(날짜, 과목, 번호)] 로 돌려준다. 일정표는 앱 한 곳에만 둔다."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app", "index.html")
+    with open(path, encoding="utf-8") as f:
+        block = re.search(r"const LEC_PLAN = \{(.*?)\n\};", f.read(), re.S).group(1)
+    out = []
+    for m, d, a, b, c in re.findall(r"'(\d+)/(\d+)':\['([^']*)','([^']*)','([^']*)'\]", block):
+        day = datetime.date(2026 if int(m) == 12 else 2027, int(m), int(d))
+        out += [(day, s, n) for s, nums in zip(("확통", "미적Ⅱ", "화학"), (a, b, c)) for n in nums.split()]
+    return out
+
+
+def today_study(g, data, today, L, R, y, u):
+    """오늘 들을 강의와 이번 주에 밀린 강의. 끝낸 것은 흐리게 줄을 긋는다."""
+    done = set(data.get("lec_done") or [])
+    monday = today - datetime.timedelta(days=today.weekday())
+    all_ = lectures(today)
+    now = [x for x in all_ if x[0] == today]
+    late = [x for x in all_ if x[0] < today and f"{x[1]}:{x[2]}" not in done]
+    fh, fi = font(SANS, int(34 * u)), font(SERIF, int(52 * u))
+    for title, rows in (("오늘 공부", now), ("밀린 강의", [x for x in late if x[0] >= monday] or late[-4:])):
+        if not rows:
+            continue
+        y += 62 * u
+        g.text((L, y), title, font=fh, fill=INK_SOFT, anchor="ls")
+        for day, subj, n in rows:
+            y += 74 * u
+            text = f"{subj} {n}강"
+            over = f"{subj}:{n}" in done
+            g.text((L, y), text, font=fi, fill=INK_SOFT if over else INK, anchor="ls")
+            if over:
+                g.line([(L, y - 18 * u), (L + text_w(g, text, fi), y - 18 * u)], fill=INK_SOFT, width=max(1, int(3 * u)))
+        y += 24 * u
+
+
 def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_empty=BOTTOM_EMPTY, pie_top=0.05):
     # 저장소에 PAUSE 파일이 있으면 아무것도 그리지 않은 빈 화면을 만든다 (잠시 쉬고 싶을 때). 지우면 다시 그린다.
     paused = os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "PAUSE"))
@@ -213,9 +249,10 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
     im = Image.new("RGB", (W * SS, H * SS), PAPER)
     g = ImageDraw.Draw(im)
     u *= SS
-    if paused:   # 쉬는 중에는 D-day만 원래 자리에 그린다
+    if paused:   # 쉬는 중에는 D-day와 오늘 공부만 그린다
         margin = 48 * u
-        header(g, data, today, W * SS, margin, W * SS - margin, H * SS * top_empty, u)
+        y, _ = header(g, data, today, W * SS, margin, W * SS - margin, H * SS * top_empty, u)
+        today_study(g, data, today, margin, W * SS - margin, y, u)
         im.resize((W, H), Image.LANCZOS).save(out)
         return
     if BACKDROP:

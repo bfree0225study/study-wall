@@ -199,7 +199,7 @@ def main(folder):
                 if k == "study":
                     subj[t or "공부"] = subj.get(t or "공부", 0) + slot_of(e) / 4 - slot_of(s) / 4
 
-    data = {"subj": subj, "exam": {"name": upcoming[0].get("subject") or wall.get("name", "시험"), "date": upcoming[0]["date"]} if upcoming else None,
+    data = {"lec_done": wall.get("lecDone", []), "subj": subj, "exam": {"name": upcoming[0].get("subject") or wall.get("name", "시험"), "date": upcoming[0]["date"]} if upcoming else None,
             "noschool": [[e["start"], e.get("end", "9999-12-31")] for e in exams_all if e.get("noSchool") and e.get("start")],
             "days": days, "past": past, "weekly": weekly, "plan": plan, "notes": notes,
             "todos": todos}  # 기록장에서 정한 순서(우선순위) 그대로
