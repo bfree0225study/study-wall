@@ -219,6 +219,23 @@ def lectures(today):
     return out
 
 
+def today_table(g, data, today, L, y, u):
+    """오늘 시간표(학교 수업은 빼고 공부·학원·운동만)."""
+    dow = "월화수목금토일"[today.weekday()]
+    rows = [p for p in data.get("weekly", []) if p["dow"] == dow and p["k"] != "school"]
+    rows += [p for p in data.get("plan", []) if p["d"] == today.isoformat()]
+    if not rows:
+        return y
+    fh, fi = font(SANS, int(34 * u)), font(SERIF, int(42 * u))
+    y += 62 * u
+    g.text((L, y), "오늘 시간표", font=fh, fill=INK_SOFT, anchor="ls")
+    for p in sorted(rows, key=lambda p: p["s"]):
+        y += 62 * u
+        g.text((L, y), f'{p["s"]}~{p["e"]}', font=fi, fill=INK_SOFT, anchor="ls")
+        g.text((L + 270 * u, y), p["t"], font=fi, fill=INK, anchor="ls")
+    return y + 24 * u
+
+
 def today_study(g, data, today, L, R, y, u):
     """오늘 들을 강의와 이번 주에 밀린 강의. 끝낸 것은 흐리게 줄을 긋는다."""
     done = set(data.get("lec_done") or [])
@@ -240,6 +257,7 @@ def today_study(g, data, today, L, R, y, u):
             if over:
                 g.line([(L, y - 18 * u), (L + text_w(g, text, fi), y - 18 * u)], fill=INK_SOFT, width=max(1, int(3 * u)))
         y += 24 * u
+    return y
 
 
 def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_empty=BOTTOM_EMPTY, pie_top=0.05):
@@ -252,7 +270,8 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
     if paused:   # 쉬는 중에는 D-day와 오늘 공부만 그린다
         margin = 48 * u
         y, _ = header(g, data, today, W * SS, margin, W * SS - margin, H * SS * top_empty, u)
-        today_study(g, data, today, margin, W * SS - margin, y, u)
+        y = today_study(g, data, today, margin, W * SS - margin, y, u)
+        today_table(g, data, today, margin, y, u)
         im.resize((W, H), Image.LANCZOS).save(out)
         return
     if BACKDROP:
