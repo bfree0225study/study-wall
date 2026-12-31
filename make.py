@@ -284,6 +284,11 @@ def draw(data, today, W, H, out, todo_scale=1.0, top_empty=TOP_EMPTY, bottom_emp
     col = (R - grid_l) / 7
     y0 = H * top_empty
     y, dday_end = header(g, data, today, W, L, R, y0, u)
+    # 오늘 강의와 이번 주 밀린 강의도 할 일 칸에 함께 적는다.
+    done_l = set(data.get("lec_done") or [])
+    monday_l = today - datetime.timedelta(days=today.weekday())
+    lec = [{"d": "", "t": f"{s} {n}강"} for d, s, n in lectures(today) if monday_l <= d <= today and f"{s}:{n}" not in done_l]
+    data = dict(data, todos=lec + data.get("todos", []))
     todo_top = todo_list(g, data, today, dday_end, R, y0, u, todo_scale)
 
     _n = datetime.datetime.now(KST)
