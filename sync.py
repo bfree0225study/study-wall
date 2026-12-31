@@ -7,6 +7,7 @@ import datetime
 import glob
 import json
 import os
+import re
 import sys
 
 KST = datetime.timezone(datetime.timedelta(hours=9))
@@ -114,12 +115,27 @@ def main(folder):
     wall = load(os.path.join(folder, "plan", "wall.json")) if os.path.exists(os.path.join(folder, "plan", "wall.json")) else {}
 
     table = items(folder, "timetable")
+    # 방학 시간표는 기록장(app/index.html)의 VAC_TT 를 읽어, 이번 주의 방학 날짜에는 평소 운동·자습 대신 쓴다.
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app", "index.html"), encoding="utf-8") as f:
+        vac = json.loads(re.search(r"const VAC_TT = (\{.*?\n\});", f.read(), re.S).group(1))
+    off_ranges = [(e["start"], e.get("end", "9999-12-31")) for e in items(folder, "exams") if e.get("noSchool") and e.get("start")]
+    week_table = []
+    for i, w in enumerate(["월", "화", "수", "목", "금", "토", "일"]):
+        d = (monday + datetime.timedelta(days=i)).isoformat()
+        rows = [t for t in table if t["day"] == w]
+        if vac["from"] <= d <= vac["to"] and w in vac["days"] and (i == 5 or any(a <= d <= b for a, b in off_ranges)):
+            rows = [t for t in rows if t.get("kind") not in ("운동", "자습")]
+            rows += [{"day": w, "start": a, "end": b, "kind": k, "title": "운동" if k == "운동" else "공부", "vac": True} for a, b, k in vac["days"][w]]
+        week_table += rows
+    table = week_table
     weekly = [{"dow": t["day"], "s": t["start"], "e": t["end"], "t": SHORT.get(t["title"], t["title"]),
                "k": "study" if t.get("kind") in STUDY else "school" if t.get("kind") == "학교" else "other"}
               for t in table if t.get("kind") != "운동"]
     # 평일에는 운동이 끝난 뒤부터 밤 12시까지는 공부 시간 (기록장 주간 시간표와 같음)
     for w in ["월", "화", "수", "목", "금"]:
         ends = [t["end"] for t in table if t.get("kind") == "운동" and t["day"] == w]
+        if any(t.get("vac") and t["day"] == w for t in table):
+            continue
         if ends and max(ends) < "24:00":
             weekly.append({"dow": w, "s": max(ends), "e": "24:00", "t": "공부", "k": "study"})
     plan, notes, todos = [], {}, []
